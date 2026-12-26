@@ -43,9 +43,13 @@ jobs:
         run: |
           app=out/ShibaWow.app/Contents/MacOS/ShibaWow
           $app list
-          $app install ShibaFlip
-          $app list | grep -E 'ShibaFlip +[0-9]'
-          $app uninstall ShibaFlip
+          for name in ShibaFlip Veilora; do # 一个是 zip，一个是 dmg
+            $app install $name
+            $app list | grep -E "$name +[0-9]"
+            codesign --verify --deep "/Applications/$name.app"
+            $app uninstall $name
+            test ! -e "/Applications/$name.app"
+          done
           $app & sleep 6; screencapture -x mac.png; kill $!
       - run: rm -rf out/ShibaWow.app
       - uses: actions/upload-artifact@v4
