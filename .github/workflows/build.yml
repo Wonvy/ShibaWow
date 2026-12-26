@@ -24,6 +24,7 @@ jobs:
       - run: cargo test --locked
       - run: sh tools/build.sh $T
       - run: mkdir out && cp target/$T/release/shibawow.exe out/ShibaWow.exe && out/ShibaWow.exe list
+        env: { GITHUB_TOKEN: "${{ github.token }}" }
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: out, if-no-files-found: error }
   mac:
@@ -38,13 +39,14 @@ jobs:
       - run: sh tools/build.sh aarch64-apple-darwin && sh tools/build.sh x86_64-apple-darwin
       - run: sh tools/mac-app.sh
       - name: Install, open the window, uninstall
+        env: { GITHUB_TOKEN: "${{ github.token }}" }
         run: |
           app=out/ShibaWow.app/Contents/MacOS/ShibaWow
           $app list
           $app install ShibaFlip
           $app list | grep -E 'ShibaFlip +[0-9]'
           $app uninstall ShibaFlip
-          $app & sleep 6; screencapture -x mac.png || true; kill $!
+          $app & sleep 6; screencapture -x mac.png; kill $!
       - run: rm -rf out/ShibaWow.app
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: out, if-no-files-found: error }
@@ -68,6 +70,7 @@ jobs:
       - run: sh tools/build.sh ${{ matrix.arch }}-unknown-linux-gnu
       - run: mkdir out && cp target/${{ matrix.arch }}-unknown-linux-gnu/release/shibawow out/shibawow-linux-${{ matrix.arch }}
       - name: Install, open the window, uninstall
+        env: { GITHUB_TOKEN: "${{ github.token }}" }
         run: |
           app=out/shibawow-linux-${{ matrix.arch }}
           $app list

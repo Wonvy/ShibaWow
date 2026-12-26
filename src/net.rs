@@ -13,6 +13,12 @@ pub fn text(url: &str) -> Result<String, E> {
     String::from_utf8(data).map_err(|_| E::Net)
 }
 
+/// 环境变量里有 GITHUB_TOKEN 时带上它，每小时能查的次数会多很多。只发给 GitHub 的接口。
+fn auth(url: &str) -> Option<String> {
+    let token = std::env::var("GITHUB_TOKEN").ok().filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_graphic()))?;
+    url.starts_with("https://api.github.com/").then(|| format!("Authorization: Bearer {token}"))
+}
+
 fn status(code: u32) -> Result<(), E> {
     match code {
         200 => Ok(()),
@@ -43,7 +49,9 @@ pub fn get(url: &str, sink: Sink) -> Result<(), E> {
         let c = own(WinHttpConnect(s.0, wide(host).as_ptr(), 443, 0))?;
         let (verb, path) = (wide("GET"), wide(&format!("/{path}")));
         let r = own(WinHttpOpenRequest(c.0, verb.as_ptr(), path.as_ptr(), null(), null(), null(), WINHTTP_FLAG_SECURE))?;
-        yes(WinHttpSendRequest(r.0, null(), 0, null(), 0, 0, 0))?;
+        let head = auth(url).map(|h| wide(&h));
+        let (p, n) = head.as_ref().map_or((null(), 0), |h| (h.as_ptr(), h.len() as u32 - 1));
+        yes(WinHttpSendRequest(r.0, p, n, null(), 0, 0, 0))?;
         yes(WinHttpReceiveResponse(r.0, null_mut()))?;
         let (mut code, mut size) = (0u32, 4u32);
         let what = WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER;
@@ -63,7 +71,7 @@ pub fn get(url: &str, sink: Sink) -> Result<(), E> {
 
 #[cfg(not(windows))]
 pub fn get(url: &str, sink: Sink) -> Result<(), E> {
-    use std::io::Read;
+    use std::io::{Read, Write};
     use std::process::{Command, Stdio};
     let mut c = Command::new("curl");
     c.args(["-sSL", "--compressed", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "15"]);
@@ -72,7 +80,15 @@ pub fn get(url: &str, sink: Sink) -> Result<(), E> {
     if let Some(p) = system_proxy() {
         c.args(["-x", &p]);
     }
-    let mut child = c.arg("--").arg(url).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|_| E::Fail("curl".into()))?;
+    // 令牌从标准输入给 curl，不出现在进程列表里
+    let head = auth(url);
+    if head.is_some() {
+        c.args(["-H", "@-"]);
+    }
+    let mut child = c.arg("--").arg(url).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|_| E::Fail("curl".into()))?;
+    if let Some(mut i) = child.stdin.take() {
+        let _ = i.write_all(head.unwrap_or_default().as_bytes());
+    }
     let mut out = child.stdout.take().unwrap();
     let mut part = vec![0u8; 1 << 16];
     let done = loop {
