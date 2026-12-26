@@ -6,7 +6,7 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, AnyThread, msg_send, sel, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::*;
-use objc2_foundation::{ns_string, NSData, NSAttributedStringKey, NSDictionary, NSLocale, NSNotification, NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{ns_string, NSArray, NSData, NSAttributedStringKey, NSDictionary, NSLocale, NSNotification, NSPoint, NSRect, NSSize, NSString};
 use std::cell::RefCell;
 use std::ffi::{c_void, OsStr};
 use std::path::{Path, PathBuf};
@@ -120,6 +120,26 @@ pub fn open(now: &Installed) -> Result<(), E> {
     now.open.as_ref().map_or(Ok(()), |p| run_tool("/usr/bin/open", &[p.as_ref()]).map(drop))
 }
 
+/// 同一个 .app 只会开一个，系统会把已有的窗口带到前面。
+pub fn already_open() -> bool {
+    false
+}
+pub fn replace_self(file: &Path) -> Result<(), E> {
+    let me = std::env::current_exe()?;
+    // 直接从下载文件夹打开时，系统会从只读的临时位置运行，不能替换
+    let app = me.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).filter(|p| !p.to_string_lossy().contains("/AppTranslocation/")).ok_or(E::Access)?;
+    let dir = file.with_extension("dir");
+    std::fs::create_dir_all(&dir)?;
+    run_tool("/usr/bin/ditto", &["-x".as_ref(), "-k".as_ref(), file.as_ref(), dir.as_ref()])?;
+    let fresh = find_app(&dir).ok_or(E::Fail(".app".into()))?;
+    let new = app.with_file_name(".ShibaWow.new");
+    let _ = std::fs::remove_dir_all(&new);
+    run_tool("/usr/bin/ditto", &[fresh.as_ref(), new.as_ref()]).inspect_err(|_| drop(std::fs::remove_dir_all(&new)))?;
+    trash(app)?;
+    std::fs::rename(&new, app)?;
+    run_tool("/usr/bin/open", &["-n".as_ref(), app.as_ref(), "--args".as_ref(), "--updated".as_ref()]).map(drop)
+}
+
 // ---- 窗口 ----
 
 #[repr(C)]
@@ -200,6 +220,25 @@ impl Canvas for Quartz {
     }
 }
 
+// 读屏软件（旁白）看到的一个按钮
+define_class!(
+    #[unsafe(super(NSAccessibilityElement))]
+    #[name = "ShibaWowItem"]
+    #[ivars = usize]
+    struct Item;
+
+    impl Item {
+        #[unsafe(method(accessibilityPerformPress))]
+        fn press(&self) -> objc2::runtime::Bool {
+            // 旁白在主线程调用
+            let Some(v) = (unsafe { VIEW.load(Relaxed).as_ref() }) else { return false.into() };
+            v.ivars().borrow_mut().press(*self.ivars());
+            v.setNeedsDisplay(true);
+            true.into()
+        }
+    }
+);
+
 define_class!(
     #[unsafe(super(NSView))]
     #[thread_kind = MainThreadOnly]
@@ -208,6 +247,22 @@ define_class!(
     struct View;
 
     impl View {
+        #[unsafe(method(isAccessibilityElement))]
+        fn readable(&self) -> bool {
+            true
+        }
+        #[unsafe(method_id(accessibilityRole))]
+        fn role(&self) -> Retained<NSString> {
+            NSString::from_str("AXGroup")
+        }
+        #[unsafe(method_id(accessibilityLabel))]
+        fn label(&self) -> Retained<NSString> {
+            NSString::from_str(ui::TITLE)
+        }
+        #[unsafe(method_id(accessibilityChildren))]
+        fn children(&self) -> Retained<NSArray> {
+            self.items()
+        }
         #[unsafe(method(isFlipped))]
         fn flipped(&self) -> bool {
             true
@@ -276,10 +331,20 @@ define_class!(
     }
 
     unsafe impl NSObjectProtocol for View {}
+    unsafe impl NSWindowDelegate for View {
+        #[unsafe(method(windowShouldClose:))]
+        fn should_close(&self, _: &NSWindow) -> bool {
+            self.may_close()
+        }
+    }
     unsafe impl NSApplicationDelegate for View {
         #[unsafe(method(applicationShouldTerminateAfterLastWindowClosed:))]
         fn close(&self, _: &NSApplication) -> bool {
             true
+        }
+        #[unsafe(method(applicationShouldTerminate:))]
+        fn should_quit(&self, _: &NSApplication) -> NSApplicationTerminateReply {
+            if self.may_close() { NSApplicationTerminateReply::TerminateNow } else { NSApplicationTerminateReply::TerminateCancel }
         }
         #[unsafe(method(applicationDidFinishLaunching:))]
         fn launched(&self, _: &NSNotification) {
@@ -289,6 +354,33 @@ define_class!(
     }
 );
 impl View {
+    fn may_close(&self) -> bool {
+        let yes = self.ivars().borrow_mut().close();
+        self.setNeedsDisplay(true);
+        yes
+    }
+    fn items(&self) -> Retained<NSArray> {
+        let Ok(u) = self.ivars().try_borrow() else { return NSArray::new() };
+        let one = |(n, h): (usize, &ui::Hit)| -> Retained<AnyObject> {
+            let item = Item::alloc().set_ivars(n);
+            let item: Retained<Item> = unsafe { msg_send![super(item), init] };
+            let role = NSString::from_str("AXButton");
+            let label = NSString::from_str(&h.label);
+            let mut r = self.convertRect_toView(area(h.x, h.y, h.w, h.h), None);
+            if let Some(w) = self.window() {
+                r = w.convertRectToScreen(r);
+            }
+            unsafe {
+                let _: () = msg_send![&item, setAccessibilityRole: &*role];
+                let _: () = msg_send![&item, setAccessibilityLabel: &*label];
+                let _: () = msg_send![&item, setAccessibilityFrame: r];
+                let _: () = msg_send![&item, setAccessibilityParent: self];
+                Retained::cast_unchecked(item)
+            }
+        };
+        let list: Vec<_> = u.hits().iter().enumerate().map(one).collect();
+        NSArray::from_retained_slice(&list)
+    }
     fn at(&self, e: &NSEvent) -> (f32, f32) {
         let p = self.convertPoint_fromView(e.locationInWindow(), None);
         (p.x as f32, p.y as f32)
@@ -331,6 +423,7 @@ pub fn run() {
         w.makeFirstResponder(Some(&view));
         w.center();
         w.makeKeyAndOrderFront(None);
+        w.setDelegate(Some(ProtocolObject::from_ref(&*view)));
         app.setDelegate(Some(ProtocolObject::from_ref(&*view)));
         VIEW.store(Retained::as_ptr(&view) as *mut View, Relaxed);
         app.run();

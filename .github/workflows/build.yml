@@ -50,7 +50,10 @@ jobs:
             $app uninstall $name
             test ! -e "/Applications/$name.app"
           done
-          $app & sleep 6; screencapture -x mac.png; kill $!
+          open out/ShibaWow.app; sleep 6
+          # 用读屏接口找到按钮并按下；构建机可能不给权限，所以只看日志
+          osascript -e 'tell application "System Events" to tell process "ShibaWow"' -e 'set g to first UI element of window 1 whose role is "AXGroup"' -e 'set n to description of every button of g' -e 'perform action "AXPress" of button 1 of g' -e 'return n' -e 'end tell' || true
+          sleep 1; screencapture -x mac.png; pkill -x ShibaWow
       - run: rm -rf out/ShibaWow.app
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: out, if-no-files-found: error }
@@ -69,7 +72,7 @@ jobs:
       - run: |
           rustup toolchain install $RUST --profile minimal -c rust-src
           rustup default $RUST
-          sudo apt-get update -q && sudo apt-get install -qy libgtk-3-0 xvfb imagemagick fonts-noto-cjk
+          sudo apt-get update -q && sudo apt-get install -qy libgtk-3-0 xvfb xdotool imagemagick fonts-noto-cjk
       - run: cargo test --locked
       - run: sh tools/build.sh ${{ matrix.arch }}-unknown-linux-gnu
       - run: mkdir out && cp target/${{ matrix.arch }}-unknown-linux-gnu/release/shibawow out/shibawow-linux-${{ matrix.arch }}
@@ -83,7 +86,7 @@ jobs:
             $app list | grep -E 'ShibaFlip +[0-9]'
             $app uninstall ShibaFlip
           fi
-          LANG=zh_CN.UTF-8 xvfb-run -a sh -c "$app & p=\$!; sleep 6; import -window root linux.png; kill \$p"
+          LANG=zh_CN.UTF-8 xvfb-run -a sh -c "$app & p=\$!; sleep 6; xdotool mousemove 150 120 click 1; sleep 1; $app; import -window root linux.png; kill \$p"
       - uses: actions/upload-artifact@v4
         with: { name: "linux-${{ matrix.arch }}", path: out, if-no-files-found: error }
       - uses: actions/upload-artifact@v4

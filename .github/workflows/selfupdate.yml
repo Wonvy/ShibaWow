@@ -1,0 +1,36 @@
+name: selfupdate
+# 发布后手动运行：造一个假的旧版，看它能不能更新到刚发布的版本。
+on: workflow_dispatch
+permissions: { contents: read }
+env: { SHIBAWOW_VERSION: 0.0.1, GITHUB_TOKEN: "${{ github.token }}" }
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-latest, ubuntu-22.04] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy libgtk-3-0 xvfb
+      - run: cargo build --release --locked
+      - run: |
+          want=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          mkdir -p t && app=t/ShibaWow
+          case $RUNNER_OS in
+            Windows) app=t/ShibaWow.exe; cp target/release/shibawow.exe $app ;;
+            Linux) cp target/release/shibawow $app; run="xvfb-run -a" ;;
+            macOS) app=t/ShibaWow.app/Contents/MacOS/ShibaWow
+              curl -fsSLO "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/ShibaWow-mac.zip"
+              ditto -x -k ShibaWow-mac.zip t && cp target/release/shibawow $app && codesign --force --sign - t/ShibaWow.app ;;
+          esac
+          $app help | grep "ShibaWow 0.0.1"
+          $run $app update
+          sleep 5
+          $app help | tee now.txt && grep "ShibaWow $want" now.txt
+          case $RUNNER_OS in
+            Windows) tasklist | grep -i shibawow.exe; test ! -e t/ShibaWow.old ;;
+            macOS) pgrep -x ShibaWow && codesign --verify --deep t/ShibaWow.app ;;
+          esac

@@ -13,7 +13,8 @@ use std::sync::Arc;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Globalization::*;
 use windows_sys::Win32::Graphics::{Dwm::*, Gdi::*, GdiPlus::*};
-use windows_sys::Win32::System::{Console::*, Diagnostics::ToolHelp::*, LibraryLoader::*, Registry::*, SystemInformation::*, Threading::*};
+use windows_sys::Win32::System::{Com::*, Console::*, Diagnostics::ToolHelp::*, LibraryLoader::*, Registry::*, SystemInformation::*, Threading::*};
+use windows_sys::Win32::UI::Accessibility::NotifyWinEvent;
 use windows_sys::Win32::UI::{Controls::*, HiDpi::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*};
 
 pub fn wide(s: &str) -> Vec<u16> {
@@ -192,6 +193,10 @@ fn execute(file: &str, args: &str) -> Result<(), E> {
         CloseHandle(i.hProcess);
         match code {
             0 | 3010 => Ok(()), // 3010：完成，重启后生效
+            1223 | 1602 => Err(E::Cancel),
+            5 => Err(E::Access),
+            112 => Err(E::Disk),
+            1618 => Err(E::Other),
             c => Err(E::Fail(c.to_string())),
         }
     }
@@ -267,7 +272,53 @@ pub fn open(now: &Installed) -> Result<(), E> {
     if r as usize > 32 { Ok(()) } else { Err(E::Fail((r as usize).to_string())) }
 }
 
+// ---- 更新自己、只开一个窗口 ----
+
+/// 正在运行的 exe 不能覆盖，但可以改名。旧的留给下次启动时删除。
+pub fn replace_self(file: &Path) -> Result<(), E> {
+    let me = std::env::current_exe()?;
+    let (new, old) = (me.with_extension("new"), me.with_extension("old"));
+    std::fs::copy(file, &new).inspect_err(|_| drop(std::fs::remove_file(&new)))?;
+    let _ = std::fs::remove_file(&old);
+    std::fs::rename(&me, &old)?;
+    if let Err(e) = std::fs::rename(&new, &me) {
+        std::fs::rename(&old, &me)?;
+        return Err(e.into());
+    }
+    Command::new(&me).arg("--updated").spawn()?;
+    Ok(())
+}
+fn drop_old_self() {
+    std::thread::spawn(|| {
+        let Ok(old) = std::env::current_exe().map(|e| e.with_extension("old")) else { return };
+        // 旧程序可能还没完全退出
+        for _ in 0..20 {
+            if !old.exists() || std::fs::remove_file(&old).is_ok() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+    });
+}
+/// 已经开着就把那个窗口带到前面。
+pub fn already_open() -> bool {
+    unsafe {
+        let w = FindWindowW(wide(CLASS).as_ptr(), null());
+        if w.is_null() {
+            return false;
+        }
+        if IsIconic(w) != 0 {
+            ShowWindow(w, SW_RESTORE);
+        }
+        SetForegroundWindow(w);
+        true
+    }
+}
+
 // ---- 窗口 ----
+
+const CLASS: &str = "ShibaWow";
+const WM_PRESS: u32 = WM_APP + 2;
 
 static WINDOW: AtomicPtr<core::ffi::c_void> = AtomicPtr::new(null_mut());
 const WM_WAKE: u32 = WM_APP + 1;
@@ -481,6 +532,10 @@ unsafe extern "system" fn proc(w: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
             UI.with_borrow_mut(|u| u.key(key));
             drop_fonts();
             redraw();
+            UpdateWindow(w); // 先画，读屏软件要的位置才是新的
+            if let Some(n) = UI.with_borrow(|u| u.focused()) {
+                NotifyWinEvent(EVENT_OBJECT_FOCUS, w, OBJID_CLIENT, n as i32 + 1);
+            }
         }
         WM_SETCURSOR if lp & 0xffff == HTCLIENT as isize => {
             let hand = UI.with_borrow(|u| u.clickable());
@@ -498,20 +553,61 @@ unsafe extern "system" fn proc(w: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
             SetWindowPos(w, null_mut(), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
         }
         WM_SETTINGCHANGE => theme(w),
+        WM_CLOSE => {
+            if UI.with_borrow_mut(|u| u.close()) {
+                DestroyWindow(w);
+            }
+            redraw();
+        }
+        WM_GETOBJECT if lp as i32 == OBJID_CLIENT => return crate::reader::object(wp),
+        WM_PRESS => {
+            UI.with_borrow_mut(|u| u.press(wp));
+            drop_fonts();
+            redraw();
+        }
         WM_DESTROY => PostQuitMessage(0),
         _ => return DefWindowProcW(w, msg, wp, lp),
     }
     0
 }
 
+/// 读屏软件要的信息：第 n 个区域的名字、屏幕上的位置、是不是焦点。
+pub struct Seen {
+    pub label: String,
+    pub rect: RECT,
+    pub focus: bool,
+}
+pub fn window() -> HWND {
+    WINDOW.load(Relaxed)
+}
+pub fn seen() -> Vec<Seen> {
+    let w = window();
+    let (k, mut at) = (scale(w), POINT { x: 0, y: 0 });
+    unsafe { ClientToScreen(w, &mut at) };
+    UI.with(|u| {
+        let Ok(u) = u.try_borrow() else { return vec![] };
+        let focus = u.focused();
+        let one = |(n, h): (usize, &ui::Hit)| {
+            let (l, t) = (at.x + (h.x * k) as i32, at.y + (h.y * k) as i32);
+            Seen { label: h.label.clone(), rect: RECT { left: l, top: t, right: l + (h.w * k) as i32, bottom: t + (h.h * k) as i32 }, focus: focus == Some(n) }
+        };
+        u.hits().iter().enumerate().map(one).collect()
+    })
+}
+pub fn press(n: usize) {
+    unsafe { PostMessageW(window(), WM_PRESS, n, 0) };
+}
+
 pub fn run() {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32); // 读屏接口要用
         let mut token = 0;
         let mut start: GdiplusStartupInput = std::mem::zeroed();
         start.GdiplusVersion = 1;
         GdiplusStartup(&mut token, &start, null_mut());
-        let (class, me) = (wide("ShibaWow"), GetModuleHandleW(null()));
+        drop_old_self();
+        let (class, me) = (wide(CLASS), GetModuleHandleW(null()));
         let mut c: WNDCLASSW = std::mem::zeroed();
         c.lpfnWndProc = Some(proc);
         c.hInstance = me;

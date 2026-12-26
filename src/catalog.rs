@@ -22,6 +22,7 @@ pub struct Release {
     pub sha: String,
     pub url: String,
     pub pre: bool,
+    pub notes: String,
 }
 
 pub fn defs() -> Vec<Def> {
@@ -101,11 +102,19 @@ pub fn file_name(url: &str) -> &str {
 }
 
 pub fn parse(body: &str, os: &str, arch: &str) -> Option<Vec<Release>> {
-    let json: J = body.trim_start_matches('\u{feff}').parse().ok()?;
+    releases(&body.trim_start_matches('\u{feff}').parse().ok()?, os, arch)
+}
+/// 仓库里 index 分支上的汇总清单：(生成时间, 各仓库的版本)。
+pub fn parse_index(body: &str, os: &str, arch: &str) -> Option<(u64, std::collections::HashMap<String, Vec<Release>>)> {
+    let json: J = body.parse().ok()?;
+    let repos = at(&json, "repos")?.get::<std::collections::HashMap<String, J>>()?;
+    Some((number(&json, "time"), repos.iter().filter_map(|(k, v)| Some((k.clone(), releases(v, os, arch)?))).collect()))
+}
+fn releases(json: &J, os: &str, arch: &str) -> Option<Vec<Release>> {
     let mut out: Vec<Release> = if let Some(list) = json.get::<Vec<J>>() {
         list.iter().filter_map(|r| from_github(r, os, arch)).collect()
     } else {
-        at(&json, "versions")?.get::<Vec<J>>()?.iter().filter_map(|r| from_feed(r, os, arch)).collect()
+        at(json, "versions")?.get::<Vec<J>>()?.iter().filter_map(|r| from_feed(r, os, arch)).collect()
     };
     out.retain(|r| trusted(&r.url) && !r.version.is_empty());
     out.sort_by(|a, b| compare(&b.version, &a.version));
@@ -129,6 +138,7 @@ fn from_github(r: &J, os: &str, arch: &str) -> Option<Release> {
         sha: sha(text(a, "digest")?)?,
         url: text(a, "browser_download_url")?.into(),
         pre: flag("prerelease"),
+        notes: plain(text(r, "body").unwrap_or("")),
     })
 }
 fn from_feed(r: &J, os: &str, arch: &str) -> Option<Release> {
@@ -145,7 +155,48 @@ fn from_feed(r: &J, os: &str, arch: &str) -> Option<Release> {
         sha: sha(text(file, "sha256")?)?,
         url: text(file, "downloadUrl")?.into(),
         pre: false,
+        notes: plain(text(r, "notes").unwrap_or("")),
     })
+}
+
+/// 把更新说明里的 Markdown 变成干净的文字，最多留 40 行。
+fn plain(md: &str) -> String {
+    let mut out: Vec<String> = vec![];
+    let mut code = false;
+    for l in md.lines() {
+        let l = l.trim();
+        if l.starts_with("```") {
+            code = !code;
+        }
+        // 代码块、表格、网页标签、图片、分隔线都不要
+        if code || l.is_empty() || l.starts_with(['|', '<', '`']) || l.starts_with("![") || l.starts_with("---") || l.contains("Full Changelog") {
+            continue;
+        }
+        let item = ["- ", "* ", "+ "].iter().find_map(|p| l.strip_prefix(p));
+        let l = item.unwrap_or(l.trim_start_matches(['#', '>']).trim());
+        let mut s = String::from(if item.is_some() { "• " } else { "" });
+        let mut rest = l;
+        // [文字](地址) 只留文字
+        while let Some((a, b)) = rest.split_once('[') {
+            s += a;
+            match b.split_once("](").and_then(|(t, u)| Some((t, u.split_once(')')?.1))) {
+                Some((t, after)) => {
+                    s += t;
+                    rest = after;
+                }
+                None => {
+                    s.push('[');
+                    rest = b;
+                }
+            }
+        }
+        s += rest;
+        out.push(s.replace("**", "").replace('`', "").replace('\t', " "));
+        if out.len() == 40 {
+            break;
+        }
+    }
+    out.join("\n")
 }
 
 /// 默认安装的版本：最高的正式版，没有正式版就用最高的。
@@ -186,6 +237,22 @@ mod tests {
         assert_eq!(best(&design, "windows", "x86_64"), Some(design[2]));
         let v = ["Veilora-0.3.0-windows-setup.exe", "veilora-0.3.0-windows.server"];
         assert_eq!(best(&v, "windows", "x86_64"), Some(v[0]));
+    }
+    #[test]
+    fn notes() {
+        let md = "## New\r\n\r\n- **Fast** [docs](https://x.y) and [ ] box\n![p](a.png)\n| a | b |\n```\ncode\n```\n<br>\nplain `x`";
+        assert_eq!(plain(md), "New\n• Fast docs and [ ] box\nplain x");
+    }
+    #[test]
+    fn index() {
+        let h = "b".repeat(64);
+        let s = format!(r#"{{"time":7,"repos":{{"Wonvy/A":[{{"tag_name":"v2","prerelease":false,"published_at":"2026-12-01T","body":null,"assets":[{{"name":"a.exe","size":1,"digest":"sha256:{h}","browser_download_url":"https://github.com/Wonvy/A/a.exe"}}]}}],"Wonvy/B":[]}}}}"#);
+        let (time, map) = parse_index(&s, "windows", "x86_64").unwrap();
+        assert_eq!((time, map["Wonvy/A"][0].version.as_str(), map["Wonvy/B"].len()), (7, "2", 0));
+        let me = ["ShibaWow.exe", "ShibaWow-mac.zip", "shibawow-linux-x86_64", "shibawow-linux-aarch64", "SHA256SUMS.txt"];
+        for (os, arch, n) in [("windows", "x86_64", 0), ("macos", "aarch64", 1), ("linux", "x86_64", 2), ("linux", "aarch64", 3)] {
+            assert_eq!(best(&me, os, arch), Some(me[n]));
+        }
     }
     #[test]
     fn feeds() {

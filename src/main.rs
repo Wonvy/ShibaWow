@@ -3,6 +3,8 @@ mod app;
 mod catalog;
 mod i18n;
 mod net;
+#[cfg(windows)]
+mod reader;
 mod ui;
 
 #[cfg(target_os = "linux")]
@@ -39,7 +41,13 @@ fn main() {
     i18n::set(saved_language().or_else(system_language).unwrap_or(0));
     let args: Vec<String> = std::env::args().skip(1).collect();
     // 从访达打开时，旧系统会带上 -psn 参数。
-    if args.is_empty() || args[0].starts_with("-psn") {
+    // --updated：刚更新完自己，旧的那个还在退出，不能当成重复打开
+    let updated = args.first().is_some_and(|a| a == "--updated");
+    if updated || args.is_empty() || args[0].starts_with("-psn") {
+        if !updated && sys::already_open() {
+            return;
+        }
+        app::PATIENT.store(true, std::sync::atomic::Ordering::Relaxed);
         std::thread::spawn(app::start);
         sys::run();
         return;
@@ -54,7 +62,7 @@ fn main() {
     });
 }
 
-/// 命令行：list | install <名称> [版本] | uninstall <名称>
+/// 命令行：list | install <名称> [版本] | uninstall <名称> | update（更新 ShibaWow 自己）
 fn command(args: &[String]) -> Result<(), String> {
     let find = || {
         let name = args.get(1).ok_or("name?")?;
@@ -89,8 +97,12 @@ fn command(args: &[String]) -> Result<(), String> {
             need();
             app::uninstall(find()?.0).map_err(|e| e.text())
         }
+        "update" => {
+            need();
+            app::update_self().map_err(|e| e.text())
+        }
         _ => {
-            println!("ShibaWow {}\nshibawow list\nshibawow install <name> [version]\nshibawow uninstall <name>", env!("CARGO_PKG_VERSION"));
+            println!("ShibaWow {}\nshibawow list\nshibawow install <name> [version]\nshibawow uninstall <name>\nshibawow update", app::VERSION);
             Ok(())
         }
     }

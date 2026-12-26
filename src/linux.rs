@@ -5,6 +5,7 @@ use crate::catalog::{Def, Release};
 use crate::ui::{self, Align, Canvas, Key, Ui};
 use std::cell::RefCell;
 use std::ffi::{c_char, c_int, c_uint, c_void, CString};
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::ptr::null_mut;
@@ -80,6 +81,34 @@ pub fn open(now: &Installed) -> Result<(), E> {
     Ok(())
 }
 
+pub fn replace_self(file: &Path) -> Result<(), E> {
+    let me = std::env::current_exe()?;
+    let new = me.with_extension("new");
+    std::fs::copy(file, &new).inspect_err(|_| drop(std::fs::remove_file(&new)))?;
+    std::fs::set_permissions(&new, std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
+    std::fs::rename(&new, &me)?;
+    Command::new(&me).arg("--updated").spawn()?;
+    Ok(())
+}
+
+fn socket() -> PathBuf {
+    std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(data_dir).join("shibawow.sock")
+}
+/// 能连上说明已经开着；那个窗口收到连接就会自己到前面来。
+pub fn already_open() -> bool {
+    UnixStream::connect(socket()).is_ok()
+}
+fn listen() {
+    let _ = std::fs::create_dir_all(data_dir());
+    let _ = std::fs::remove_file(socket());
+    let Ok(l) = UnixListener::bind(socket()) else { return };
+    std::thread::spawn(move || {
+        for _ in l.incoming().flatten() {
+            unsafe { (g().g_idle_add)(present, null_mut()) };
+        }
+    });
+}
+
 // ---- 窗口 ----
 
 type P = *mut c_void;
@@ -126,6 +155,11 @@ gtk! {
     gtk_widget_get_allocated_height(P) -> c_int;
     gtk_widget_get_style_context(P) -> P;
     gtk_style_context_get_color(P, c_uint, *mut [f64; 4]);
+    gtk_window_present(P);
+    gtk_widget_get_toplevel(P) -> P;
+    gtk_widget_get_accessible(P) -> P;
+    atk_object_set_name(P, *const c_char);
+    atk_object_set_role(P, c_int);
     gtk_widget_get_window(P) -> P;
     gtk_widget_get_display(P) -> P;
     gdk_cursor_new_from_name(P, *const c_char) -> P;
@@ -183,6 +217,13 @@ unsafe extern "C" fn redraw(_: P) -> c_int {
     let a = AREA.load(Relaxed);
     if !a.is_null() {
         (g().gtk_widget_queue_draw)(a);
+    }
+    0
+}
+unsafe extern "C" fn present(_: P) -> c_int {
+    let a = AREA.load(Relaxed);
+    if !a.is_null() {
+        (g().gtk_window_present)((g().gtk_widget_get_toplevel)(a));
     }
     0
 }
@@ -352,9 +393,21 @@ unsafe extern "C" fn on_key(a: P, e: P, _: P) -> c_int {
         0xffc2 => Key::Reload,
         _ => return 0,
     };
-    UI.with_borrow_mut(|u| u.key(key));
+    let name = UI.with_borrow_mut(|u| {
+        u.key(key);
+        u.focused().map(|n| u.hits()[n].label.clone())
+    });
+    // 整个窗口对读屏软件是一个控件，移动焦点时把它的名字换成当前按钮的名字
+    if let Some(name) = name.and_then(|n| CString::new(n).ok()) {
+        (g().atk_object_set_name)((g().gtk_widget_get_accessible)(a), name.as_ptr());
+    }
     (g().gtk_widget_queue_draw)(a);
     1
+}
+unsafe extern "C" fn on_delete(_: P, _: P, _: P) -> c_int {
+    let yes = UI.with_borrow_mut(|u| u.close());
+    redraw(null_mut());
+    !yes as c_int
 }
 unsafe extern "C" fn on_close(_: P, _: P) {
     AREA.store(null_mut(), Relaxed);
@@ -389,6 +442,10 @@ pub fn run() {
         on(c"scroll-event", on_scroll);
         on(c"key-press-event", on_key);
         (g().g_signal_connect_data)(w, c"destroy".as_ptr(), on_close as unsafe extern "C" fn(P, P) as P, null_mut(), null_mut(), 0);
+        (g().g_signal_connect_data)(w, c"delete-event".as_ptr(), on_delete as On as P, null_mut(), null_mut(), 0);
+        const PUSH_BUTTON: c_int = 43;
+        (g().atk_object_set_role)((g().gtk_widget_get_accessible)(a), PUSH_BUTTON);
+        listen();
         (g().gtk_container_add)(w, a);
         (g().gtk_widget_show_all)(w);
         (g().gtk_widget_grab_focus)(a);

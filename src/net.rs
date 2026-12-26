@@ -6,7 +6,7 @@ type Sink<'a> = &'a mut dyn FnMut(&[u8]) -> Result<(), E>;
 
 pub fn text(url: &str) -> Result<String, E> {
     let mut data = Vec::new();
-    get(url, &mut |part| {
+    get(url, 0, &mut |part| {
         data.extend_from_slice(part);
         if data.len() > 32 << 20 { Err(E::Net) } else { Ok(()) }
     })?;
@@ -19,16 +19,19 @@ fn auth(url: &str) -> Option<String> {
     url.starts_with("https://api.github.com/").then(|| format!("Authorization: Bearer {token}"))
 }
 
-fn status(code: u32) -> Result<(), E> {
+/// from 大于 0 时要求服务器只发后面的部分；它不肯就返回 E::Restart，由调用者从头再来。
+fn status(code: u32, from: u64) -> Result<(), E> {
     match code {
-        200 => Ok(()),
+        200 if from == 0 => Ok(()),
+        206 if from > 0 => Ok(()),
+        200 | 416 => Err(E::Restart),
         403 | 429 => Err(E::Limit),
         _ => Err(E::Net),
     }
 }
 
 #[cfg(windows)]
-pub fn get(url: &str, sink: Sink) -> Result<(), E> {
+pub fn get(url: &str, from: u64, sink: Sink) -> Result<(), E> {
     use crate::win::wide;
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::*;
@@ -44,19 +47,23 @@ pub fn get(url: &str, sink: Sink) -> Result<(), E> {
     unsafe {
         let s = own(WinHttpOpen(wide("ShibaWow").as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0))?;
         WinHttpSetTimeouts(s.0, 15000, 15000, 30000, 30000);
+        // 清单可以压缩传输；安装包不能，否则续传的位置对不上
         let gzip = WINHTTP_DECOMPRESSION_FLAG_GZIP | WINHTTP_DECOMPRESSION_FLAG_DEFLATE;
-        WinHttpSetOption(s.0, WINHTTP_OPTION_DECOMPRESSION, &gzip as *const u32 as _, 4);
+        if !url.ends_with(".exe") {
+            WinHttpSetOption(s.0, WINHTTP_OPTION_DECOMPRESSION, &gzip as *const u32 as _, 4);
+        }
         let c = own(WinHttpConnect(s.0, wide(host).as_ptr(), 443, 0))?;
         let (verb, path) = (wide("GET"), wide(&format!("/{path}")));
         let r = own(WinHttpOpenRequest(c.0, verb.as_ptr(), path.as_ptr(), null(), null(), null(), WINHTTP_FLAG_SECURE))?;
-        let head = auth(url).map(|h| wide(&h));
+        let range = (from > 0).then(|| format!("Range: bytes={from}-"));
+        let head = auth(url).or(range).map(|h| wide(&h));
         let (p, n) = head.as_ref().map_or((null(), 0), |h| (h.as_ptr(), h.len() as u32 - 1));
         yes(WinHttpSendRequest(r.0, p, n, null(), 0, 0, 0))?;
         yes(WinHttpReceiveResponse(r.0, null_mut()))?;
         let (mut code, mut size) = (0u32, 4u32);
         let what = WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER;
         yes(WinHttpQueryHeaders(r.0, what, null(), &mut code as *mut u32 as _, &mut size, null_mut()))?;
-        status(code)?;
+        status(code, from)?;
         let mut part = vec![0u8; 1 << 16];
         loop {
             let mut n = 0;
@@ -70,12 +77,20 @@ pub fn get(url: &str, sink: Sink) -> Result<(), E> {
 }
 
 #[cfg(not(windows))]
-pub fn get(url: &str, sink: Sink) -> Result<(), E> {
+pub fn get(url: &str, from: u64, sink: Sink) -> Result<(), E> {
     use std::io::{Read, Write};
     use std::process::{Command, Stdio};
     let mut c = Command::new("curl");
-    c.args(["-sSL", "--compressed", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "15"]);
+    c.args(["-sSL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "15"]);
     c.args(["--speed-limit", "1", "--speed-time", "30", "-A", "ShibaWow", "-f", "-w", "%{stderr}\n%{http_code}"]);
+    let range = format!("{from}-");
+    if from > 0 {
+        c.args(["-r", &range]);
+    }
+    // 清单可以压缩传输；安装包不能，否则续传的位置对不上
+    if url.ends_with(".json") || url.contains("/api.") {
+        c.arg("--compressed");
+    }
     #[cfg(target_os = "macos")]
     if let Some(p) = system_proxy() {
         c.args(["-x", &p]);
@@ -108,7 +123,7 @@ pub fn get(url: &str, sink: Sink) -> Result<(), E> {
     let end = child.wait_with_output().map_err(|_| E::Net)?;
     done?;
     let log = String::from_utf8_lossy(&end.stderr);
-    status(log.lines().last().and_then(|l| l.trim().parse().ok()).unwrap_or(0))?;
+    status(log.lines().last().and_then(|l| l.trim().parse().ok()).unwrap_or(0), from)?;
     if end.status.success() { Ok(()) } else { Err(E::Net) }
 }
 
