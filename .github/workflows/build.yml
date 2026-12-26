@@ -28,7 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: out, if-no-files-found: error }
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel # Apple 芯片的机器常常排不上队；这里照样能编译两种芯片
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -86,7 +86,7 @@ jobs:
             $app list | grep -E 'ShibaFlip +[0-9]'
             $app uninstall ShibaFlip
           fi
-          LANG=zh_CN.UTF-8 xvfb-run -a sh -c "$app & p=\$!; sleep 6; xdotool mousemove 150 120 click 1; sleep 1; $app; import -window root linux.png; kill \$p"
+          LANG=zh_CN.UTF-8 xvfb-run -a sh -c "$app & p=\$!; sleep 6; xdotool mousemove 570 312 click 1; sleep 1; $app; import -window root linux.png; kill \$p"
       - uses: actions/upload-artifact@v4
         with: { name: "linux-${{ matrix.arch }}", path: out, if-no-files-found: error }
       - uses: actions/upload-artifact@v4

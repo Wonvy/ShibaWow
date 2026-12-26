@@ -99,6 +99,7 @@ fn command(args: &[String]) -> Result<(), String> {
         }
         "update" => {
             need();
+            app::refresh(); // 缓存里不记自己的新版本
             app::update_self().map_err(|e| e.text())
         }
         _ => {
