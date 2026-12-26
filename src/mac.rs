@@ -361,9 +361,19 @@ impl View {
     }
     fn items(&self) -> Retained<NSArray> {
         let Ok(u) = self.ivars().try_borrow() else { return NSArray::new() };
+        // 系统只记住对象的地址，不会替我们保留，所以按钮对象建好后一直重复使用
+        thread_local!(static ITEMS: RefCell<Vec<Retained<Item>>> = const { RefCell::new(vec![]) });
+        let get = |n: usize| {
+            ITEMS.with_borrow_mut(|all| {
+                while all.len() <= n {
+                    let item = Item::alloc().set_ivars(all.len());
+                    all.push(unsafe { msg_send![super(item), init] });
+                }
+                all[n].clone()
+            })
+        };
         let one = |(n, h): (usize, &ui::Hit)| -> Retained<AnyObject> {
-            let item = Item::alloc().set_ivars(n);
-            let item: Retained<Item> = unsafe { msg_send![super(item), init] };
+            let item = get(n);
             let role = NSString::from_str("AXButton");
             let label = NSString::from_str(&h.label);
             let mut r = self.convertRect_toView(area(h.x, h.y, h.w, h.h), None);

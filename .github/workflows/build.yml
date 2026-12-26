@@ -52,7 +52,7 @@ jobs:
           done
           open out/ShibaWow.app; sleep 6
           # 用读屏接口找到按钮并按下；构建机可能不给权限，所以只看日志
-          osascript -e 'tell application "System Events" to tell process "ShibaWow"' -e 'set g to first UI element of window 1 whose role is "AXGroup"' -e 'set n to description of every button of g' -e 'perform action "AXPress" of button 1 of g' -e 'return n' -e 'end tell' || true
+          osascript -e 'tell application "System Events" to tell process "ShibaWow"' -e 'set g to first UI element of window 1 whose role is "AXGroup"' -e 'log (count of UI elements of g)' -e 'log (role of every UI element of g)' -e 'set n to description of every button of g' -e 'perform action "AXPress" of button 1 of g' -e 'return n' -e 'end tell' || true
           sleep 1; screencapture -x mac.png; pkill -x ShibaWow
       - run: rm -rf out/ShibaWow.app
       - uses: actions/upload-artifact@v4
