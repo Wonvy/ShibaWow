@@ -1,0 +1,96 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  # 精简标准库用到了未稳定的选项，所以固定版本
+  RUST: "1.100.1"
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    env: { T: x86_64-pc-windows-gnu }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup toolchain install $RUST-$T --profile minimal -c rust-src --force-non-host
+          rustup default $RUST-$T
+      - run: cargo test --locked
+      - run: sh tools/build.sh $T
+      - run: mkdir out && cp target/$T/release/shibawow.exe out/ShibaWow.exe && out/ShibaWow.exe list
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: out, if-no-files-found: error }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup toolchain install $RUST --profile minimal -c rust-src -t aarch64-apple-darwin -t x86_64-apple-darwin
+          rustup default $RUST
+      - run: cargo test --locked
+      - run: sh tools/build.sh aarch64-apple-darwin && sh tools/build.sh x86_64-apple-darwin
+      - run: sh tools/mac-app.sh
+      - name: Install, open the window, uninstall
+        run: |
+          app=out/ShibaWow.app/Contents/MacOS/ShibaWow
+          $app list
+          $app install ShibaFlip
+          $app list | grep -E 'ShibaFlip +[0-9]'
+          $app uninstall ShibaFlip
+          $app & sleep 6; screencapture -x mac.png || true; kill $!
+      - run: rm -rf out/ShibaWow.app
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: out, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: screenshot-mac, path: mac.png }
+  linux:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-22.04, arch: x86_64 }
+          - { os: ubuntu-22.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup toolchain install $RUST --profile minimal -c rust-src
+          rustup default $RUST
+          sudo apt-get update -q && sudo apt-get install -qy libgtk-3-0 xvfb imagemagick fonts-noto-cjk
+      - run: cargo test --locked
+      - run: sh tools/build.sh ${{ matrix.arch }}-unknown-linux-gnu
+      - run: mkdir out && cp target/${{ matrix.arch }}-unknown-linux-gnu/release/shibawow out/shibawow-linux-${{ matrix.arch }}
+      - name: Install, open the window, uninstall
+        run: |
+          app=out/shibawow-linux-${{ matrix.arch }}
+          $app list
+          if [ ${{ matrix.arch }} = x86_64 ]; then
+            $app install ShibaFlip
+            $app list | grep -E 'ShibaFlip +[0-9]'
+            $app uninstall ShibaFlip
+          fi
+          LANG=zh_CN.UTF-8 xvfb-run -a sh -c "$app & p=\$!; sleep 6; import -window root linux.png; kill \$p"
+      - uses: actions/upload-artifact@v4
+        with: { name: "linux-${{ matrix.arch }}", path: out, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: "screenshot-linux-${{ matrix.arch }}", path: linux.png }
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac, linux]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: all }
+      - run: |
+          mkdir out && cp all/windows/* all/mac/* all/linux-*/* out/
+          cd out && sha256sum * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --title "ShibaWow $GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }

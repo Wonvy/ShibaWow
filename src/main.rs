@@ -1,0 +1,97 @@
+#![windows_subsystem = "windows"]
+mod app;
+mod catalog;
+mod i18n;
+mod net;
+mod ui;
+
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod sys;
+#[cfg(target_os = "macos")]
+#[path = "mac.rs"]
+mod sys;
+#[cfg(windows)]
+mod win;
+#[cfg(windows)]
+use win as sys;
+
+fn language_file() -> std::path::PathBuf {
+    sys::data_dir().join("language.txt")
+}
+fn saved_language() -> Option<usize> {
+    i18n::pick(std::fs::read_to_string(language_file()).ok()?.trim())
+}
+/// None 表示跟随系统。
+fn set_language(l: Option<usize>) {
+    let _ = match l {
+        Some(i) => std::fs::create_dir_all(sys::data_dir()).and_then(|_| std::fs::write(language_file(), i18n::LANGS[i].0)),
+        None => std::fs::remove_file(language_file()),
+    };
+    i18n::set(l.or_else(system_language).unwrap_or(0));
+}
+/// 按系统的语言顺序，取第一个我们有的。
+fn system_language() -> Option<usize> {
+    sys::languages().iter().find_map(|l| i18n::pick(l))
+}
+
+fn main() {
+    i18n::set(saved_language().or_else(system_language).unwrap_or(0));
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    // 从访达打开时，旧系统会带上 -psn 参数。
+    if args.is_empty() || args[0].starts_with("-psn") {
+        std::thread::spawn(app::start);
+        sys::run();
+        return;
+    }
+    sys::console();
+    std::process::exit(match command(&args) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    });
+}
+
+/// 命令行：list | install <名称> [版本] | uninstall <名称>
+fn command(args: &[String]) -> Result<(), String> {
+    let find = || {
+        let name = args.get(1).ok_or("name?")?;
+        let s = app::state();
+        let i = s.apps.iter().position(|a| a.def.name.eq_ignore_ascii_case(name)).ok_or(format!("{name}?"))?;
+        Ok::<_, String>((i, s.apps[i].releases.clone()))
+    };
+    let need = || {
+        app::start();
+        if let Some(e) = &app::state().error {
+            eprintln!("{}", e.text());
+        }
+    };
+    match args[0].as_str() {
+        "list" => {
+            need();
+            app::state().apps.iter().filter(|a| a.visible()).for_each(|a| println!("{}", ui::describe(a)));
+            Ok(())
+        }
+        "install" => {
+            need();
+            let (i, list) = find()?;
+            let r = match args.get(2) {
+                Some(v) => list.iter().find(|r| r.version == *v),
+                None => catalog::latest(&list),
+            };
+            let r = r.ok_or_else(|| app::E::None.text())?;
+            println!("{} {}", catalog::file_name(&r.url), r.sha);
+            app::install(i, r.clone()).map_err(|e| e.text())
+        }
+        "uninstall" => {
+            need();
+            app::uninstall(find()?.0).map_err(|e| e.text())
+        }
+        _ => {
+            println!("ShibaWow {}\nshibawow list\nshibawow install <name> [version]\nshibawow uninstall <name>", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
+    }
+}

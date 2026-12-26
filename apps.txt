@@ -1,0 +1,20 @@
+# 名称 | 来源 | Windows 安装方式 | 系统里可能的名字 | 安装前必须关闭的宿主程序
+# 来源：owner/repo = GitHub Releases；https://… = versions.json
+ShibaPPT|https://dl.shibappt.com/versions.json|inno|ShibaPPT|POWERPNT.EXE=PowerPoint
+ShibaPPTX|https://dl.shibappt.com/shibapptx/versions.json|nsis|ShibaPPTX|
+ShibaCAD|https://dl.shibappt.com/shibacad/versions.json|inno|ShibaCAD|acad.exe=AutoCAD
+ShibaDesign|Wonvy/ShibaDesign|nsis|ShibaDesign|
+ShibaFont|Wonvy/ShibaFont|nsis|ShibaFont|
+ShibaPDF|Wonvy/ShibaPDF|nsis|ShibaPDF|
+ShibaKit|Wonvy/ShibaKit|kit|ShibaKit|
+ShibaLens|Wonvy/ShibaLens|nsis|ShibaLens|
+ShibaMark|Wonvy/ShibaMark|nsis|ShibaMark,PointKing|
+ShibaPlan|Wonvy/ShibaPlan|nsis|ShibaPlan|
+ShibaPost|Wonvy/ShibaPost|nsis|ShibaPost|
+ShibaFlip|Wonvy/ShibaFlip|portable|ShibaFlip|
+ShibaFiler|Wonvy/ShibaFiler|nsis|ShibaFiler,Foldo|
+ShibaPack|Wonvy/ShibaPack|nsis|ShibaPack|
+ShibaNC|Wonvy/ShibaNC|nsis|ShibaNC|
+ShibaVBA Studio|Wonvy/ShibaVbaStudio|nsis|ShibaVBA Studio|
+MonoFocus|Wonvy/MonoFocus|nsis|MonoFocus|
+Veilora|Wonvy/Veilora|nsis|Veilora|
