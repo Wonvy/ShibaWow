@@ -29,7 +29,7 @@ jobs:
           done
           # 程序的位置；macOS 的包更新后，里面的文件名可能会变
           app() { if [ $RUNNER_OS = macOS ]; then ls $1/*.app/Contents/MacOS/*; else ls $1/app*; fi; }
-          is() { "$(app $1)" help | head -1 | tee /dev/stderr | grep -q " $2\$"; }
+          is() { local v; v=$("$(app $1)" help | head -1 | tr -d '\r'); echo "$v"; [ "${v##* }" = "$2" ]; }
           [ $RUNNER_OS = Linux ] && run="xvfb-run -a"
           is auto ${from#v}
           # 一、只打开窗口，等它在后台更新自己；窗口不能中断
