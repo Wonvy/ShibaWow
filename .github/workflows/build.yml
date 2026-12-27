@@ -23,7 +23,7 @@ jobs:
           rustup default $RUST-$T
       - run: cargo test --locked
       - run: sh tools/build.sh $T
-      - run: mkdir out && cp target/$T/release/shibawow.exe out/ShibaWow.exe && out/ShibaWow.exe list
+      - run: mkdir out && cp target/$T/release/shibawowo.exe out/ShibaWowo.exe && out/ShibaWowo.exe list
         env: { GITHUB_TOKEN: "${{ github.token }}" }
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: out, if-no-files-found: error }
@@ -41,7 +41,7 @@ jobs:
       - name: Install, open the window, uninstall
         env: { GITHUB_TOKEN: "${{ github.token }}" }
         run: |
-          app=out/ShibaWow.app/Contents/MacOS/ShibaWow
+          app=out/ShibaWowo.app/Contents/MacOS/ShibaWowo
           $app list
           for name in ShibaFlip ShibaFont; do # 一个是 zip，一个是 dmg
             $app install $name
@@ -57,11 +57,11 @@ jobs:
             $app uninstall $name
             test ! -e "/Applications/$name.app"
           done
-          open out/ShibaWow.app; sleep 6
+          open out/ShibaWowo.app; sleep 6
           # 用读屏接口找到按钮并按下；构建机可能不给权限，所以只看日志
-          osascript -e 'tell application "System Events" to tell process "ShibaWow"' -e 'set g to first UI element of window 1 whose role is "AXGroup"' -e 'log (count of UI elements of g)' -e 'log (role of every UI element of g)' -e 'set n to description of every button of g' -e 'perform action "AXPress" of button 1 of g' -e 'return n' -e 'end tell' || true
-          sleep 1; screencapture -x mac.png; pkill -x ShibaWow
-      - run: rm -rf out/ShibaWow.app
+          osascript -e 'tell application "System Events" to tell process "ShibaWowo"' -e 'set g to first UI element of window 1 whose role is "AXGroup"' -e 'log (count of UI elements of g)' -e 'log (role of every UI element of g)' -e 'set n to description of every button of g' -e 'perform action "AXPress" of button 1 of g' -e 'return n' -e 'end tell' || true
+          sleep 1; screencapture -x mac.png; pkill -x ShibaWowo
+      - run: rm -rf out/ShibaWowo.app
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: out, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
@@ -82,11 +82,11 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -qy libgtk-3-0 xvfb xdotool imagemagick fonts-noto-cjk
       - run: cargo test --locked
       - run: sh tools/build.sh ${{ matrix.arch }}-unknown-linux-gnu
-      - run: mkdir out && cp target/${{ matrix.arch }}-unknown-linux-gnu/release/shibawow out/shibawow-linux-${{ matrix.arch }}
+      - run: mkdir out && cp target/${{ matrix.arch }}-unknown-linux-gnu/release/shibawowo out/shibawowo-linux-${{ matrix.arch }}
       - name: Install, open the window, uninstall
         env: { GITHUB_TOKEN: "${{ github.token }}" }
         run: |
-          app=out/shibawow-linux-${{ matrix.arch }}
+          app=out/shibawowo-linux-${{ matrix.arch }}
           $app list
           if [ ${{ matrix.arch }} = x86_64 ]; then
             $app install ShibaFlip
@@ -109,5 +109,5 @@ jobs:
       - run: |
           mkdir out && cp all/windows/* all/mac/* all/linux-*/* out/
           cd out && sha256sum * > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --title "ShibaWow $GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --title "ShibaWowo $GITHUB_REF_NAME" --generate-notes
         env: { GH_TOKEN: "${{ github.token }}" }

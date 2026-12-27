@@ -45,7 +45,7 @@ pub fn get(url: &str, from: u64, sink: Sink) -> Result<(), E> {
     let yes = |ok: i32| if ok == 0 { Err(E::Net) } else { Ok(()) };
     let (host, path) = url.strip_prefix("https://").and_then(|u| u.split_once('/')).ok_or(E::Net)?;
     unsafe {
-        let s = own(WinHttpOpen(wide("ShibaWow").as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0))?;
+        let s = own(WinHttpOpen(wide("ShibaWowo").as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0))?;
         WinHttpSetTimeouts(s.0, 15000, 15000, 30000, 30000);
         // 清单可以压缩传输；安装包不能，否则续传的位置对不上
         let gzip = WINHTTP_DECOMPRESSION_FLAG_GZIP | WINHTTP_DECOMPRESSION_FLAG_DEFLATE;
@@ -82,7 +82,7 @@ pub fn get(url: &str, from: u64, sink: Sink) -> Result<(), E> {
     use std::process::{Command, Stdio};
     let mut c = Command::new("curl");
     c.args(["-sSL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "15"]);
-    c.args(["--speed-limit", "1", "--speed-time", "30", "-A", "ShibaWow", "-f", "-w", "%{stderr}\n%{http_code}"]);
+    c.args(["--speed-limit", "1", "--speed-time", "30", "-A", "ShibaWowo", "-f", "-w", "%{stderr}\n%{http_code}"]);
     let range = format!("{from}-");
     if from > 0 {
         c.args(["-r", &range]);

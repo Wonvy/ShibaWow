@@ -3,7 +3,7 @@ use crate::app::{self, state, App, Stage, E};
 use crate::i18n::{self, t};
 use std::sync::atomic::Ordering::Relaxed;
 
-/// 窗口标题；中文叫“小柴窝”。
+/// 窗口标题；中文叫“小柴窝窝”。
 pub fn title() -> &'static str {
     t("title")
 }

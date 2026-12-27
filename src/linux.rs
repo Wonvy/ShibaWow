@@ -19,6 +19,7 @@ fn share() -> PathBuf {
     let home = || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share");
     std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(home)
 }
+/// 目录沿用改名前的名字，老用户的设置和已装的软件才接得上。
 pub fn data_dir() -> PathBuf {
     std::env::var_os("SHIBAWOW_DATA").map(PathBuf::from).unwrap_or_else(|| share().join("shibawow"))
 }
@@ -430,7 +431,7 @@ pub fn run() {
     unsafe {
         let ok = Gtk::load().is_some_and(|l| GTK.set(l).is_ok()) && (g().gtk_init_check)(null_mut(), null_mut()) != 0;
         if !ok {
-            eprintln!("ShibaWow: GTK 3 and a desktop session are needed for the window. Try: shibawow list");
+            eprintln!("ShibaWowo: GTK 3 and a desktop session are needed for the window. Try: shibawowo list");
             std::process::exit(1);
         }
         let w = (g().gtk_window_new)(0);

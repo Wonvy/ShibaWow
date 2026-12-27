@@ -1,5 +1,5 @@
 name=日本語
-title=ShibaWow
+title=ShibaWowo
 install=インストール
 update=更新
 open=開く
@@ -26,7 +26,7 @@ reconnect=再接続中…
 quit_busy=処理中です
 quit_after=完了後に終了
 quit_now=今すぐ終了
-self_update=ShibaWow を {} に更新
+self_update=ShibaWowo を {} に更新
 self_ready={} に更新済み。開き直す
 err_disk=ディスクの空き容量が不足しています
 err_access=書き込み権限がありません

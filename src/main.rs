@@ -62,7 +62,7 @@ fn main() {
     });
 }
 
-/// 命令行：list | install <名称> [版本] | uninstall <名称> | update（更新 ShibaWow 自己）
+/// 命令行：list | install <名称> [版本] | uninstall <名称> | update（更新 ShibaWowo 自己）
 fn command(args: &[String]) -> Result<(), String> {
     let find = || {
         let name = args.get(1).ok_or("name?")?;
@@ -103,7 +103,7 @@ fn command(args: &[String]) -> Result<(), String> {
             app::update_self().map_err(|e| e.text())
         }
         _ => {
-            println!("ShibaWow {}\nshibawow list\nshibawow install <name> [version]\nshibawow uninstall <name>\nshibawow update", app::VERSION);
+            println!("ShibaWowo {}\nshibawowo list\nshibawowo install <name> [version]\nshibawowo uninstall <name>\nshibawowo update", app::VERSION);
             Ok(())
         }
     }

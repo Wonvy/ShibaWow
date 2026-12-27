@@ -22,6 +22,7 @@ pub fn arch() -> &'static str {
 fn home() -> PathBuf {
     std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
 }
+/// 目录沿用改名前的名字，老用户的设置和已装的软件才接得上。
 pub fn data_dir() -> PathBuf {
     std::env::var_os("SHIBAWOW_DATA").map(PathBuf::from).unwrap_or_else(|| home().join("Library/Application Support/ShibaWow"))
 }
@@ -133,11 +134,11 @@ pub fn replace_self(file: &Path) -> Result<PathBuf, E> {
     std::fs::create_dir_all(&dir)?;
     run_tool("/usr/bin/ditto", &["-x".as_ref(), "-k".as_ref(), file.as_ref(), dir.as_ref()])?;
     let fresh = find_app(&dir).ok_or(E::Fail(".app".into()))?;
-    let new = app.with_file_name(".ShibaWow.new");
+    let new = app.with_file_name(".ShibaWowo.new");
     let _ = std::fs::remove_dir_all(&new);
     run_tool("/usr/bin/ditto", &[fresh.as_ref(), new.as_ref()]).inspect_err(|_| drop(std::fs::remove_dir_all(&new)))?;
     // 旧的先改名留着，换不成就放回去
-    let old = app.with_file_name(".ShibaWow.old");
+    let old = app.with_file_name(".ShibaWowo.old");
     let _ = std::fs::remove_dir_all(&old);
     std::fs::rename(app, &old)?;
     if let Err(e) = std::fs::rename(&new, app) {
@@ -241,7 +242,7 @@ impl Canvas for Quartz {
 // 读屏软件（旁白）看到的一个按钮
 define_class!(
     #[unsafe(super(NSAccessibilityElement))]
-    #[name = "ShibaWowItem"]
+    #[name = "ShibaWowoItem"]
     #[ivars = usize]
     struct Item;
 
@@ -260,7 +261,7 @@ define_class!(
 define_class!(
     #[unsafe(super(NSView))]
     #[thread_kind = MainThreadOnly]
-    #[name = "ShibaWowView"]
+    #[name = "ShibaWowoView"]
     #[ivars = RefCell<Ui>]
     struct View;
 
@@ -433,7 +434,7 @@ pub fn run() {
         // 菜单：⌘Q 退出、⌘W 关闭
         let (bar, item, menu) = (NSMenu::new(mtm), NSMenuItem::new(mtm), NSMenu::new(mtm));
         menu.addItemWithTitle_action_keyEquivalent(ns_string!("Close"), Some(sel!(performClose:)), ns_string!("w"));
-        menu.addItemWithTitle_action_keyEquivalent(ns_string!("Quit ShibaWow"), Some(sel!(terminate:)), ns_string!("q"));
+        menu.addItemWithTitle_action_keyEquivalent(ns_string!("Quit ShibaWowo"), Some(sel!(terminate:)), ns_string!("q"));
         item.setSubmenu(Some(&menu));
         bar.addItem(&item);
         app.setMainMenu(Some(&bar));

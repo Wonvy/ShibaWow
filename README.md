@@ -1,4 +1,4 @@
-# 小柴窝 ShibaWow
+# 小柴窝窝 ShibaWowo
 
 小柴软件的安装管理器：安装、更新、换版本、卸载。单文件，不用安装，直接运行。
 
@@ -7,7 +7,7 @@
 - **多语言**：简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch。跟随系统语言，也可以在左下角切换。
 - 浅色、深色跟随系统。
 - **省心**：下载断了自动续传；要更新的软件还开着，就等它关掉再继续；任务没完成时关窗口会先问一声。
-- **自己保持最新**：ShibaWow 打开时在后台更新自己，不打断使用，下次打开就是新版。列表里的软件不会自动更新，由你决定。
+- **自己保持最新**：ShibaWowo 打开时在后台更新自己，不打断使用，下次打开就是新版。列表里的软件不会自动更新，由你决定。
 
 ## 使用
 
@@ -18,10 +18,10 @@
 命令行：
 
 ```
-shibawow list
-shibawow install ShibaFont [版本]
-shibawow uninstall ShibaFont
-shibawow update               # 更新 ShibaWow 自己
+shibawowo list
+shibawowo install ShibaFont [版本]
+shibawowo uninstall ShibaFont
+shibawowo update               # 更新 ShibaWowo 自己
 ```
 
 更新或卸载前要先关闭那个软件（ShibaPPT 要关 PowerPoint，ShibaCAD 要关 AutoCAD），免得没保存的内容丢失。窗口里会一直等到你关掉它，命令行会直接报错。卸载不删除你的数据。

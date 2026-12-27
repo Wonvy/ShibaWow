@@ -249,7 +249,7 @@ mod tests {
         let s = format!(r#"{{"time":7,"repos":{{"Wonvy/A":[{{"tag_name":"v2","prerelease":false,"published_at":"2026-12-01T","body":null,"assets":[{{"name":"a.exe","size":1,"digest":"sha256:{h}","browser_download_url":"https://github.com/Wonvy/A/a.exe"}}]}}],"Wonvy/B":[]}}}}"#);
         let (time, map) = parse_index(&s, "windows", "x86_64").unwrap();
         assert_eq!((time, map["Wonvy/A"][0].version.as_str(), map["Wonvy/B"].len()), (7, "2", 0));
-        let me = ["ShibaWow.exe", "ShibaWow-mac.zip", "shibawow-linux-x86_64", "shibawow-linux-aarch64", "SHA256SUMS.txt"];
+        let me = ["ShibaWowo.exe", "ShibaWowo-mac.zip", "shibawowo-linux-x86_64", "shibawowo-linux-aarch64", "SHA256SUMS.txt"];
         for (os, arch, n) in [("windows", "x86_64", 0), ("macos", "aarch64", 1), ("linux", "x86_64", 2), ("linux", "aarch64", 3)] {
             assert_eq!(best(&me, os, arch), Some(me[n]));
         }

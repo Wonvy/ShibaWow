@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 USEFUL = re.compile(r"(\.exe|\.dmg|\.appimage|mac[^/]*\.zip|linux-(x86_64|aarch64))$", re.I)
 
 def fetch(repo):
-    head = {"User-Agent": "ShibaWow"}
+    head = {"User-Agent": "ShibaWowo"}
     if os.environ.get("GITHUB_TOKEN"):
         head["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
     ask = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases?per_page=20", headers=head)
@@ -21,8 +21,9 @@ def fetch(repo):
 
 apps = pathlib.Path(__file__).parent.parent / "apps.txt"
 lines = [l.split("|") for l in apps.read_text("utf-8").splitlines() if l and not l.startswith("#")]
-repos = [l[1] for l in lines if not l[1].startswith("https:")] + ["Wonvy/ShibaWow"]
+repos = [l[1] for l in lines if not l[1].startswith("https:")] + ["Wonvy/ShibaWowo"]
 with ThreadPoolExecutor(6) as pool:  # 任何一个失败就整体失败，保留上一份
     data = dict(zip(repos, pool.map(fetch, repos)))
 sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+data["Wonvy/ShibaWow"] = data["Wonvy/ShibaWowo"]  # 改名前的版本（0.1.3 及以前）靠这个名字找自己的更新
 json.dump({"time": int(time.time()), "repos": data}, sys.stdout, ensure_ascii=False, separators=(",", ":"))

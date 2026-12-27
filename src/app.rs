@@ -117,7 +117,7 @@ impl App {
 pub struct State {
     pub apps: Vec<App>,
     pub error: Option<E>,
-    /// ShibaWow 自己的新版本
+    /// ShibaWowo 自己的新版本
     pub me: Option<Release>,
     /// 自己更新的进度 0–1
     pub me_job: Option<f32>,
@@ -245,8 +245,8 @@ fn name_portable(a: &mut App) {
 }
 
 /// GitHub 上的软件都从这一份汇总里读（Actions 每半小时更新）；读不到或太旧，才逐个去问 GitHub。
-const INDEX: &str = "https://raw.githubusercontent.com/Wonvy/ShibaWow/index/index.json";
-pub const SELF: &str = "Wonvy/ShibaWow";
+const INDEX: &str = "https://raw.githubusercontent.com/Wonvy/ShibaWowo/index/index.json";
+pub const SELF: &str = "Wonvy/ShibaWowo";
 /// 编译时可以另外指定，用来测试更新自己。
 pub const VERSION: &str = match option_env!("SHIBAWOW_VERSION") {
     Some(v) => v,
@@ -540,7 +540,7 @@ pub fn reopen() {
     sys::wake();
 }
 
-/// 更新 ShibaWow 自己，成功后重新打开。
+/// 更新 ShibaWowo 自己，成功后重新打开。
 pub fn update_self() -> Result<(), E> {
     let r = {
         let mut s = state();
@@ -651,7 +651,7 @@ pub mod portable {
 
     #[test]
     fn put_find_take() {
-        let dir = std::env::temp_dir().join(format!("shibawow-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("shibawowo-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (src, exe) = (dir.join("src"), dir.join("app").join("App.exe"));
         std::fs::write(&src, b"one").unwrap();

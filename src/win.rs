@@ -35,6 +35,7 @@ pub fn arch() -> &'static str {
 fn local() -> PathBuf {
     std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
 }
+/// 目录沿用改名前的名字，老用户的设置和已装的软件才接得上。
 pub fn data_dir() -> PathBuf {
     std::env::var_os("SHIBAWOW_DATA").map(PathBuf::from).unwrap_or_else(|| local().join("ShibaWow"))
 }
@@ -321,6 +322,7 @@ pub fn already_open() -> bool {
 
 // ---- 窗口 ----
 
+// 沿用改名前的名字，新旧版本才能认出彼此
 const CLASS: &str = "ShibaWow";
 const WM_PRESS: u32 = WM_APP + 2;
 

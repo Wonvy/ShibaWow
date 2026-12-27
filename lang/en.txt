@@ -1,5 +1,5 @@
 name=English
-title=ShibaWow
+title=ShibaWowo
 install=Install
 update=Update
 open=Open
@@ -26,7 +26,7 @@ reconnect=Reconnecting…
 quit_busy=Still working
 quit_after=Quit when done
 quit_now=Quit now
-self_update=Update ShibaWow to {}
+self_update=Update ShibaWowo to {}
 self_ready=Reopen to use {}
 err_disk=Not enough disk space
 err_access=No permission to write

@@ -7,4 +7,4 @@ target=${1:-$(rustc -vV | sed -n 's/host: //p')}
 export RUSTC_BOOTSTRAP=1
 export RUSTFLAGS="-Zunstable-options -Cpanic=immediate-abort -Zlocation-detail=none -Zfmt-debug=none"
 cargo build --release --locked --target "$target" -Zbuild-std=std,panic_abort -Zbuild-std-features=optimize_for_size
-ls -l "target/$target/release/"shibawow*
+ls -l "target/$target/release/"shibawowo*

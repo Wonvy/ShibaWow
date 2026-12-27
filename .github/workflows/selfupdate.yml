@@ -1,47 +1,50 @@
 name: selfupdate
-# 发布后手动运行：造一个假的旧版，看它能不能更新到刚发布的版本。
+# 发布后手动运行：下载上一个正式版，看它能不能更新到刚发布的版本。
 on: workflow_dispatch
 permissions: { contents: read }
-env: { SHIBAWOW_VERSION: 0.0.1, GITHUB_TOKEN: "${{ github.token }}" }
+env: { GITHUB_TOKEN: "${{ github.token }}", GH_TOKEN: "${{ github.token }}" }
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix: { os: [windows-latest, macos-15-intel, ubuntu-22.04] }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 10
     defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/checkout@v4
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -qy libgtk-3-0 xvfb
-      - run: cargo build --release --locked
       - run: |
-          want=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          mkdir -p t && app=t/ShibaWow
-          case $RUNNER_OS in
-            Windows) app=t/ShibaWow.exe; cp target/release/shibawow.exe $app ;;
-            Linux) cp target/release/shibawow $app; run="xvfb-run -a" ;;
-            macOS) app=t/ShibaWow.app/Contents/MacOS/ShibaWow
-              curl -fsSLO "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/ShibaWow-mac.zip"
-              ditto -x -k ShibaWow-mac.zip t && cp target/release/shibawow $app && codesign --force --sign - t/ShibaWow.app ;;
-          esac
-          $app help | grep "ShibaWow 0.0.1"
+          set -x
+          tags=($(gh release list -R $GITHUB_REPOSITORY --limit 2 --json tagName --jq '.[].tagName'))
+          want=${tags[0]#v} from=${tags[1]}
+          get() { gh release download $from -R $GITHUB_REPOSITORY -p "$1" -O old; }
+          for d in auto cli; do
+            mkdir $d
+            case $RUNNER_OS in
+              Windows) get '*.exe'; mv old $d/app.exe ;;
+              Linux) get '*linux-x86_64'; mv old $d/app; chmod +x $d/app ;;
+              macOS) get '*-mac.zip'; ditto -x -k old $d; rm old ;;
+            esac
+          done
+          # 程序的位置；macOS 的包更新后，里面的文件名可能会变
+          app() { if [ $RUNNER_OS = macOS ]; then ls $1/*.app/Contents/MacOS/*; else ls $1/app*; fi; }
+          is() { "$(app $1)" help | head -1 | tee /dev/stderr | grep -q " $2\$"; }
+          [ $RUNNER_OS = Linux ] && run="xvfb-run -a"
+          is auto ${from#v}
           # 一、只打开窗口，等它在后台更新自己；窗口不能中断
-          cp -R t auto; auto=auto/${app#t/}
-          SHIBAWOW_DATA="$PWD/d1" $run $auto & sleep 25
-          $auto help | tee auto.txt && grep "ShibaWow $want" auto.txt
-          case $RUNNER_OS in
-            Windows) tasklist | grep -i shibawow.exe; taskkill //F //IM ShibaWow.exe ;;
-            macOS) pgrep -x ShibaWow; codesign --verify --deep auto/ShibaWow.app; ls -A auto; pkill -x ShibaWow ;;
-            Linux) pgrep -x ShibaWow; pkill -x ShibaWow ;;
-          esac
+          SHIBAWOW_DATA="$PWD/d1" $run "$(app auto)" & sleep 25
+          kill -0 $!
+          is auto $want
+          [ $RUNNER_OS = macOS ] && codesign --verify --deep auto/*.app
+          kill $! || true
           sleep 2
           # 二、命令行更新，然后自动重新打开
-          $run $app update
+          $run "$(app cli)" update
           sleep 5
-          $app help | tee now.txt && grep "ShibaWow $want" now.txt
+          is cli $want
+          ls -A cli
           case $RUNNER_OS in
-            Windows) tasklist | grep -i shibawow.exe; test ! -e t/ShibaWow.old ;;
-            macOS) pgrep -x ShibaWow && codesign --verify --deep t/ShibaWow.app ;;
+            Windows) tasklist | grep -i app.exe; test ! -e cli/app.old ;;
+            macOS) pgrep -f cli/ && codesign --verify --deep cli/*.app ;;
           esac
