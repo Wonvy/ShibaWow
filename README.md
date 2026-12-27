@@ -2,7 +2,7 @@
 
 小柴软件的安装管理器：安装、更新、换版本、卸载。单文件，不用安装，直接运行。
 
-- **小**：Windows 版约 450 KB，已包含 17 个软件的图标。界面用系统自带的绘图和字体，不带浏览器内核。
+- **小**：Windows 版约 620 KB，已包含 17 个软件的图标。界面用系统自带的绘图和字体，不带浏览器内核。
 - **安全**：只从 `github.com/Wonvy` 和 `dl.shibappt.com` 下载，SHA-256 对不上就不安装。
 - **多语言**：简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch。跟随系统语言，也可以在左下角切换。
 - 浅色、深色跟随系统。
@@ -48,7 +48,7 @@ sh tools/build.sh             # 最小体积的发布版，先 rustup component 
 ```
 
 - **加一个软件**：在 `apps.txt` 加一行，把图标放进 `assets/icons/<名称>.png`（`tools/icons.py` 负责压缩），在每个 `lang/*.txt` 加一行说明。
-- **换主程序图标**：`python tools/logo.py <各尺寸 PNG 的文件夹>`。
+- **换主程序图标**：Windows 用 `assets/icon.ico`，macOS 用 `assets/icon/<尺寸>.png`。
 - **加一种语言**：加 `lang/<代码>.txt`，在 `src/i18n.rs` 的 `LANGS` 里加一行。
 - **发布**：改 `Cargo.toml` 的版本号，推送同号的 `v*` 标签，`.github/workflows/build.yml` 会构建四种程序、测试并发布。发布后手动运行 `selfupdate.yml`，确认旧版能更新到新版。
 - **版本清单**：`tools/index.py` 和 `.github/workflows/index.yml`。GitHub 会停掉 60 天没有提交的仓库的定时任务，停了就到 Actions 页面重新启用。

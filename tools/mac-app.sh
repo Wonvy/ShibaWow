@@ -6,7 +6,8 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 app=out/ShibaWow.app/Contents
 rm -rf out && mkdir -p $app/MacOS $app/Resources icon.iconset
 lipo -create target/aarch64-apple-darwin/release/shibawow target/x86_64-apple-darwin/release/shibawow -output $app/MacOS/ShibaWow
-for s in 16 32 128 256; do cp assets/icon/$s.png icon.iconset/icon_${s}x$s.png; done
+for s in 16 32 128 256 512; do cp assets/icon/$s.png icon.iconset/icon_${s}x$s.png; done
+for s in 16 128 256 512; do cp assets/icon/$((s * 2)).png icon.iconset/icon_${s}x$s@2x.png; done
 iconutil -c icns icon.iconset -o $app/Resources/icon.icns
 rm -r icon.iconset
 cat > $app/Info.plist <<P
