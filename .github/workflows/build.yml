@@ -46,7 +46,14 @@ jobs:
           for name in ShibaFlip ShibaFont; do # 一个是 zip，一个是 dmg
             $app install $name
             $app list | grep -E "$name +[0-9]"
-            codesign --verify --deep "/Applications/$name.app"
+            if [ $name = ShibaFlip ]; then
+              codesign --verify --deep "/Applications/$name.app"
+            else # Intel 版没有签名，改为和 dmg 里的原件逐个文件对比
+              GH_TOKEN=$GITHUB_TOKEN gh release download -R Wonvy/$name -p '*x64.dmg' -O orig.dmg
+              hdiutil attach -quiet -nobrowse -readonly -mountpoint orig orig.dmg
+              diff -r "orig/$name.app" "/Applications/$name.app" && echo "$name same as dmg"
+              hdiutil detach -quiet orig
+            fi
             $app uninstall $name
             test ! -e "/Applications/$name.app"
           done
