@@ -47,4 +47,3 @@ ShibaPack=Installer library
 ShibaNC=CNC toolpath simulation
 ShibaVBA Studio=VBA editor
 MonoFocus=Multi-monitor focus
-Veilora=Bridal shop management

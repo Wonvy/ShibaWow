@@ -47,4 +47,3 @@ ShibaPack=Installer-Bibliothek
 ShibaNC=CNC-Werkzeugweg-Simulation
 ShibaVBA Studio=VBA-Editor
 MonoFocus=Fokus für mehrere Monitore
-Veilora=Brautladen-Verwaltung

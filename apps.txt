@@ -17,4 +17,3 @@ ShibaPack|Wonvy/ShibaPack|nsis|ShibaPack|
 ShibaNC|Wonvy/ShibaNC|nsis|ShibaNC|
 ShibaVBA Studio|Wonvy/ShibaVbaStudio|nsis|ShibaVBA Studio|
 MonoFocus|Wonvy/MonoFocus|nsis|MonoFocus|
-Veilora|Wonvy/Veilora|nsis|Veilora|

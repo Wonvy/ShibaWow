@@ -47,4 +47,3 @@ ShibaPack=インストーラー管理
 ShibaNC=CNC ツールパス シミュレーション
 ShibaVBA Studio=VBA エディター
 MonoFocus=マルチモニター集中
-Veilora=ブライダルショップ管理

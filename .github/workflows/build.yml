@@ -43,7 +43,7 @@ jobs:
         run: |
           app=out/ShibaWow.app/Contents/MacOS/ShibaWow
           $app list
-          for name in ShibaFlip Veilora; do # 一个是 zip，一个是 dmg
+          for name in ShibaFlip ShibaFont; do # 一个是 zip，一个是 dmg
             $app install $name
             $app list | grep -E "$name +[0-9]"
             codesign --verify --deep "/Applications/$name.app"

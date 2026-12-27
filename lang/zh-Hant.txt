@@ -47,4 +47,3 @@ ShibaPack=安裝檔管理
 ShibaNC=CNC 刀路模擬
 ShibaVBA Studio=VBA 編輯器
 MonoFocus=多螢幕專注
-Veilora=婚紗店管理

@@ -235,7 +235,7 @@ mod tests {
         let design = ["ShibaDesign-win-arm64.exe", "ShibaDesign-win-arm64.exe.blockmap", "ShibaDesign-win-x64.exe"];
         assert_eq!(best(&design, "windows", "aarch64"), Some(design[0]));
         assert_eq!(best(&design, "windows", "x86_64"), Some(design[2]));
-        let v = ["Veilora-0.3.0-windows-setup.exe", "veilora-0.3.0-windows.server"];
+        let v = ["Demo-0.3.0-windows-setup.exe", "demo-0.3.0-windows.server"];
         assert_eq!(best(&v, "windows", "x86_64"), Some(v[0]));
     }
     #[test]
