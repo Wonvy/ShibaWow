@@ -17,6 +17,9 @@ cat > $app/Info.plist <<P
 <key>CFBundleIconFile</key><string>icon</string>
 <key>CFBundleIdentifier</key><string>com.wonvy.shibawow</string>
 <key>CFBundleName</key><string>ShibaWow</string>
+<key>CFBundleDisplayName</key><string>ShibaWow</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>LSHasLocalizedDisplayName</key><true/>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleVersion</key><string>$version</string>
@@ -24,6 +27,11 @@ cat > $app/Info.plist <<P
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
+# 中文系统的访达、程序坞和菜单栏里叫“小柴窝”
+for l in en=ShibaWow zh-Hans=小柴窝 zh-Hant=小柴窩; do
+  mkdir $app/Resources/${l%%=*}.lproj
+  printf 'CFBundleName = "%s";\nCFBundleDisplayName = "%s";\n' "${l#*=}" "${l#*=}" > $app/Resources/${l%%=*}.lproj/InfoPlist.strings
+done
 codesign --force --sign - out/ShibaWow.app
 ditto -c -k --keepParent out/ShibaWow.app out/ShibaWow-mac.zip
 ls -l out

@@ -3,7 +3,10 @@ use crate::app::{self, state, App, Stage, E};
 use crate::i18n::{self, t};
 use std::sync::atomic::Ordering::Relaxed;
 
-pub const TITLE: &str = "ShibaWow";
+/// 窗口标题；中文叫“小柴窝”。
+pub fn title() -> &'static str {
+    t("title")
+}
 pub const SIZE: (i32, i32) = (440, 640);
 pub const MIN: (i32, i32) = (360, 400);
 
@@ -305,6 +308,7 @@ impl Ui {
             }
             Do::Lang(l) => {
                 crate::set_language(l);
+                crate::sys::retitle();
                 self.langs = false;
                 self.scroll = 0.0;
             }
@@ -378,7 +382,7 @@ impl Ui {
 
         // 页眉
         c.rect(0.0, 0.0, w, HEAD, 0.0, th.bg);
-        c.text(PAD, 0.0, 160.0, HEAD, TITLE, 18.0, true, th.fg, Align::Left);
+        c.text(PAD, 0.0, 160.0, HEAD, title(), 18.0, true, th.fg, Align::Left);
         let loading = s.apps.iter().any(|a| a.loading);
         let y = HEAD / 2.0 - 14.0;
         let mut x = w - PAD;

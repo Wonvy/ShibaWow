@@ -1,4 +1,5 @@
 name=繁體中文
+title=小柴窩
 install=安裝
 update=更新
 open=開啟
@@ -25,7 +26,7 @@ reconnect=正在重新連線…
 quit_busy=還有工作未完成
 quit_after=完成後結束
 quit_now=立即結束
-self_update=更新 ShibaWow 到 {}
+self_update=更新小柴窩到 {}
 err_disk=磁碟空間不足
 err_access=沒有寫入權限
 err_other=另一個安裝程式正在執行

@@ -1,4 +1,5 @@
 name=Français
+title=ShibaWow
 install=Installer
 update=Mettre à jour
 open=Ouvrir

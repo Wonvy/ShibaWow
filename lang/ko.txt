@@ -1,4 +1,5 @@
 name=한국어
+title=ShibaWow
 install=설치
 update=업데이트
 open=열기

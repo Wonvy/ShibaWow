@@ -1,4 +1,5 @@
 name=日本語
+title=ShibaWow
 install=インストール
 update=更新
 open=開く

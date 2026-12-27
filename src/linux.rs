@@ -227,6 +227,13 @@ unsafe extern "C" fn present(_: P) -> c_int {
     }
     0
 }
+/// 换了语言，窗口标题也跟着换。只在界面线程调用。
+pub fn retitle() {
+    let (a, title) = (AREA.load(Relaxed), CString::new(ui::title()).unwrap());
+    if !a.is_null() {
+        unsafe { (g().gtk_window_set_title)((g().gtk_widget_get_toplevel)(a), title.as_ptr()) };
+    }
+}
 pub fn wake() {
     // g_idle_add 可以在任何线程调用
     if !AREA.load(Relaxed).is_null() {
@@ -422,7 +429,7 @@ pub fn run() {
             std::process::exit(1);
         }
         let w = (g().gtk_window_new)(0);
-        let title = CString::new(ui::TITLE).unwrap();
+        let title = CString::new(ui::title()).unwrap();
         (g().gtk_window_set_title)(w, title.as_ptr());
         (g().gtk_window_set_default_size)(w, ui::SIZE.0, ui::SIZE.1);
         (g().gtk_window_set_position)(w, 1);

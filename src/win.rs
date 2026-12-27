@@ -594,6 +594,10 @@ pub fn seen() -> Vec<Seen> {
         u.hits().iter().enumerate().map(one).collect()
     })
 }
+/// 换了语言，窗口标题也跟着换。
+pub fn retitle() {
+    unsafe { SetWindowTextW(window(), wide(ui::title()).as_ptr()) };
+}
 pub fn press(n: usize) {
     unsafe { PostMessageW(window(), WM_PRESS, n, 0) };
 }
@@ -615,7 +619,7 @@ pub fn run() {
         c.hIcon = LoadIconW(me, 1 as _);
         c.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
         RegisterClassW(&c);
-        let title = wide(ui::TITLE);
+        let title = wide(ui::title());
         let w = CreateWindowExW(0, class.as_ptr(), title.as_ptr(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 0, 0, null_mut(), null_mut(), me, null());
         // 按所在显示器的缩放定大小，再居中
         let k = scale(w);

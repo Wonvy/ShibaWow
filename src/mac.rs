@@ -158,6 +158,12 @@ extern "C" fn redraw(_: *mut c_void) {
         v.setNeedsDisplay(true);
     }
 }
+/// 换了语言，窗口标题也跟着换。只在界面线程调用。
+pub fn retitle() {
+    if let Some(w) = unsafe { VIEW.load(Relaxed).as_ref() }.and_then(|v| v.window()) {
+        w.setTitle(&NSString::from_str(ui::title()));
+    }
+}
 pub fn wake() {
     if !VIEW.load(Relaxed).is_null() {
         unsafe { dispatch_async_f(&_dispatch_main_q, std::ptr::null_mut(), redraw) };
@@ -257,7 +263,7 @@ define_class!(
         }
         #[unsafe(method_id(accessibilityLabel))]
         fn label(&self) -> Retained<NSString> {
-            NSString::from_str(ui::TITLE)
+            NSString::from_str(ui::title())
         }
         #[unsafe(method_id(accessibilityChildren))]
         fn children(&self) -> Retained<NSArray> {
@@ -423,7 +429,7 @@ pub fn run() {
         let mask = NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Miniaturizable | NSWindowStyleMask::Resizable;
         let w = NSWindow::initWithContentRect_styleMask_backing_defer(NSWindow::alloc(mtm), frame, mask, NSBackingStoreType::Buffered, false);
         w.setReleasedWhenClosed(false);
-        w.setTitle(&NSString::from_str(ui::TITLE));
+        w.setTitle(&NSString::from_str(ui::title()));
         w.setContentMinSize(NSSize::new(ui::MIN.0 as f64, ui::MIN.1 as f64));
         let track = NSTrackingAreaOptions::MouseMoved | NSTrackingAreaOptions::MouseEnteredAndExited | NSTrackingAreaOptions::ActiveInKeyWindow | NSTrackingAreaOptions::InVisibleRect;
         let owner: &AnyObject = view.as_super().as_super().as_super();

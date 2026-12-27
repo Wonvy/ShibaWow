@@ -80,7 +80,7 @@ unsafe extern "system" fn get_child(_: This, _: Var, out: *mut This) -> Hr {
 }
 unsafe extern "system" fn name(_: This, v: Var, out: *mut Bstr) -> Hr {
     let text = match child(v) {
-        0 => crate::ui::TITLE.to_string(),
+        0 => crate::ui::title().to_string(),
         n => match seen().get(n - 1) {
             Some(s) => s.label.clone(),
             None => return BAD,
