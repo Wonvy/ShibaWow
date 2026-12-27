@@ -28,7 +28,7 @@ jobs:
             esac
           done
           # 程序的位置；macOS 的包更新后，里面的文件名可能会变
-          app() { if [ $RUNNER_OS = macOS ]; then ls $1/*.app/Contents/MacOS/*; else ls $1/app*; fi; }
+          app() { if [ $RUNNER_OS = macOS ]; then ls $1/*.app/Contents/MacOS/*; else ls $1/app* | head -1; fi; }
           is() { local v; v=$("$(app $1)" help | head -1 | tr -d '\r'); echo "$v"; [ "${v##* }" = "$2" ]; }
           [ $RUNNER_OS = Linux ] && run="xvfb-run -a"
           is auto ${from#v}
