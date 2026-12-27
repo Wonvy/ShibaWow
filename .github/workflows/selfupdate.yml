@@ -27,6 +27,17 @@ jobs:
               ditto -x -k ShibaWow-mac.zip t && cp target/release/shibawow $app && codesign --force --sign - t/ShibaWow.app ;;
           esac
           $app help | grep "ShibaWow 0.0.1"
+          # 一、只打开窗口，等它在后台更新自己；窗口不能中断
+          cp -R t auto; auto=auto/${app#t/}
+          SHIBAWOW_DATA="$PWD/d1" $run $auto & sleep 25
+          $auto help | tee auto.txt && grep "ShibaWow $want" auto.txt
+          case $RUNNER_OS in
+            Windows) tasklist | grep -i shibawow.exe; taskkill //F //IM ShibaWow.exe ;;
+            macOS) pgrep -x ShibaWow; codesign --verify --deep auto/ShibaWow.app; ls -A auto; pkill -x ShibaWow ;;
+            Linux) pgrep -x ShibaWow; pkill -x ShibaWow ;;
+          esac
+          sleep 2
+          # 二、命令行更新，然后自动重新打开
           $run $app update
           sleep 5
           $app help | tee now.txt && grep "ShibaWow $want" now.txt

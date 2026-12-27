@@ -124,7 +124,8 @@ pub fn open(now: &Installed) -> Result<(), E> {
 pub fn already_open() -> bool {
     false
 }
-pub fn replace_self(file: &Path) -> Result<(), E> {
+/// 换掉自己的文件，返回新程序的位置。
+pub fn replace_self(file: &Path) -> Result<PathBuf, E> {
     let me = std::env::current_exe()?;
     // 直接从下载文件夹打开时，系统会从只读的临时位置运行，不能替换
     let app = me.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).filter(|p| !p.to_string_lossy().contains("/AppTranslocation/")).ok_or(E::Access)?;
@@ -135,9 +136,20 @@ pub fn replace_self(file: &Path) -> Result<(), E> {
     let new = app.with_file_name(".ShibaWow.new");
     let _ = std::fs::remove_dir_all(&new);
     run_tool("/usr/bin/ditto", &[fresh.as_ref(), new.as_ref()]).inspect_err(|_| drop(std::fs::remove_dir_all(&new)))?;
-    trash(app)?;
-    std::fs::rename(&new, app)?;
-    run_tool("/usr/bin/open", &["-n".as_ref(), app.as_ref(), "--args".as_ref(), "--updated".as_ref()]).map(drop)
+    // 旧的先改名留着，换不成就放回去
+    let old = app.with_file_name(".ShibaWow.old");
+    let _ = std::fs::remove_dir_all(&old);
+    std::fs::rename(app, &old)?;
+    if let Err(e) = std::fs::rename(&new, app) {
+        std::fs::rename(&old, app)?;
+        return Err(e.into());
+    }
+    let _ = std::fs::remove_dir_all(&old);
+    Ok(app.into())
+}
+/// 打开换好的新版；调用者随后退出。
+pub fn relaunch(me: &Path) -> Result<(), E> {
+    run_tool("/usr/bin/open", &["-n".as_ref(), me.as_ref(), "--args".as_ref(), "--updated".as_ref()]).map(drop)
 }
 
 // ---- 窗口 ----

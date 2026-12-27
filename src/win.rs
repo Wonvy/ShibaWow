@@ -275,7 +275,7 @@ pub fn open(now: &Installed) -> Result<(), E> {
 // ---- 更新自己、只开一个窗口 ----
 
 /// 正在运行的 exe 不能覆盖，但可以改名。旧的留给下次启动时删除。
-pub fn replace_self(file: &Path) -> Result<(), E> {
+pub fn replace_self(file: &Path) -> Result<PathBuf, E> {
     let me = std::env::current_exe()?;
     let (new, old) = (me.with_extension("new"), me.with_extension("old"));
     std::fs::copy(file, &new).inspect_err(|_| drop(std::fs::remove_file(&new)))?;
@@ -285,7 +285,11 @@ pub fn replace_self(file: &Path) -> Result<(), E> {
         std::fs::rename(&old, &me)?;
         return Err(e.into());
     }
-    Command::new(&me).arg("--updated").spawn()?;
+    Ok(me)
+}
+/// 打开换好的新版；调用者随后退出。
+pub fn relaunch(me: &Path) -> Result<(), E> {
+    Command::new(me).arg("--updated").spawn()?;
     Ok(())
 }
 fn drop_old_self() {

@@ -122,6 +122,10 @@ pub struct State {
     /// 自己更新的进度 0–1
     pub me_job: Option<f32>,
     pub me_error: Option<E>,
+    /// 正在后台悄悄更新自己
+    pub me_quiet: bool,
+    /// 已经换成新版，重新打开就生效；值是要打开的程序
+    pub me_ready: Option<PathBuf>,
     /// 任务全部完成后退出
     pub quit: bool,
 }
@@ -290,6 +294,10 @@ pub fn refresh() {
         });
     });
     save_cache();
+    // 只更新自己；列表里的软件由用户决定什么时候更新
+    if PATIENT.load(Relaxed) && !cfg!(debug_assertions) {
+        update_quietly();
+    }
 }
 fn index() -> Option<HashMap<String, Vec<Release>>> {
     let (os, arch) = target();
@@ -362,6 +370,7 @@ fn settle(failed: bool) {
     let leave = s.quit && !s.busy();
     drop(s);
     if leave {
+        leaving();
         std::process::exit(0);
     }
     sys::wake();
@@ -489,11 +498,53 @@ fn download(r: &Release, cancel: &AtomicBool, mut progress: impl FnMut(u64, bool
     }
 }
 
+/// 换文件时不能退出，否则可能只换了一半。
+static SWAP: Mutex<()> = Mutex::new(());
+fn swap(file: &std::path::Path) -> Result<PathBuf, E> {
+    let _one = SWAP.lock().unwrap();
+    let me = sys::replace_self(file)?;
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    Ok(me)
+}
+/// 退出前调用：等正在换的文件换完，之后也不再开始换。
+pub fn leaving() {
+    static ONCE: AtomicBool = AtomicBool::new(false);
+    if !ONCE.swap(true, Relaxed) {
+        std::mem::forget(SWAP.lock().unwrap());
+    }
+}
+/// 后台更新自己：不打断正在用的窗口，下次打开就是新版。
+/// 失败了不出声，页脚仍有手动更新的入口，点了会说明原因。
+fn update_quietly() {
+    let r = {
+        let mut s = state();
+        let Some(r) = s.me.clone().filter(|_| !s.me_quiet && s.me_ready.is_none() && s.me_job.is_none()) else { return };
+        s.me_quiet = true;
+        r
+    };
+    sys::wake();
+    let done = download(&r, &AtomicBool::new(false), |_, _| {}).and_then(|file| swap(&file));
+    let mut s = state();
+    s.me_quiet = false;
+    s.me_ready = done.ok();
+    drop(s);
+    sys::wake();
+}
+/// 重新打开，用上已经换好的新版。
+pub fn reopen() {
+    let Some(me) = state().me_ready.clone() else { return };
+    match sys::relaunch(&me) {
+        Ok(()) => std::process::exit(0),
+        Err(e) => state().me_error = Some(e),
+    }
+    sys::wake();
+}
+
 /// 更新 ShibaWow 自己，成功后重新打开。
 pub fn update_self() -> Result<(), E> {
     let r = {
         let mut s = state();
-        let Some(r) = s.me.clone().filter(|_| !s.busy()) else { return Ok(()) };
+        let Some(r) = s.me.clone().filter(|_| !s.busy() && !s.me_quiet && s.me_ready.is_none()) else { return Ok(()) };
         (s.me_job, s.me_error) = (Some(0.0), None);
         r
     };
@@ -503,11 +554,7 @@ pub fn update_self() -> Result<(), E> {
         state().me_job = Some(n as f32 / r.size.max(1) as f32);
         sys::wake();
     })
-    .and_then(|file| {
-        sys::replace_self(&file)?;
-        let _ = std::fs::remove_dir_all(file.parent().unwrap());
-        Ok(())
-    });
+    .and_then(|file| sys::relaunch(&swap(&file)?));
     if done.is_ok() {
         std::process::exit(0);
     }

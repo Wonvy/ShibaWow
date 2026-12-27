@@ -40,6 +40,7 @@ pub enum Do {
     /// 展开或收起某个版本的更新内容
     Notes(usize, usize),
     SelfUpdate,
+    Reopen,
     QuitAfter,
     QuitNow,
     More,
@@ -242,6 +243,7 @@ impl Ui {
     /// 用户要关窗口。返回 false 表示先别关，页脚会问他；再关一次就真的关。
     pub fn close(&mut self) -> bool {
         if self.asking || !state().busy() {
+            app::leaving();
             return true;
         }
         self.asking = true;
@@ -278,7 +280,12 @@ impl Ui {
                 let mut s = state();
                 s.quit = !s.quit;
             }
-            Do::QuitNow => std::process::exit(0),
+            Do::Reopen => drop(std::thread::spawn(app::reopen)),
+            Do::QuitNow => {
+                drop(s);
+                app::leaving();
+                std::process::exit(0)
+            }
             Do::Main(i) => {
                 let a = &s.apps[i];
                 if let Some(j) = &a.job {
@@ -420,7 +427,10 @@ impl Ui {
             c.text(x, h - FOOT, w - x - PAD, FOOT, &format!("{line}  {:.0}%", part * 100.0), 12.5, false, th.dim, Align::Right);
         } else if let Some(e) = error {
             c.text(x, h - FOOT, w - x - PAD, FOOT, &e.text(), 12.0, false, th.bad, Align::Right);
-        } else if let (Some(r), false) = (&s.me, s.busy()) {
+        } else if s.busy() || s.me_quiet {
+        } else if let (Some(r), Some(_)) = (&s.me, &s.me_ready) {
+            self.link(c, hot, w - PAD, y, &t("self_ready").replace("{}", &r.version), "", th.accent, Do::Reopen, false, true);
+        } else if let Some(r) = &s.me {
             self.link(c, hot, w - PAD, y, &t("self_update").replace("{}", &r.version), "", th.accent, Do::SelfUpdate, false, true);
         }
     }

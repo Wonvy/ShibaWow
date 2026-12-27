@@ -27,6 +27,7 @@ quit_busy=작업이 진행 중입니다
 quit_after=완료 후 종료
 quit_now=지금 종료
 self_update=ShibaWow {}(으)로 업데이트
+self_ready={} 업데이트 완료, 다시 열기
 err_disk=디스크 공간이 부족합니다
 err_access=쓰기 권한이 없습니다
 err_other=다른 설치 프로그램이 실행 중입니다

@@ -81,13 +81,18 @@ pub fn open(now: &Installed) -> Result<(), E> {
     Ok(())
 }
 
-pub fn replace_self(file: &Path) -> Result<(), E> {
+/// 换掉自己的文件，返回新程序的位置。
+pub fn replace_self(file: &Path) -> Result<PathBuf, E> {
     let me = std::env::current_exe()?;
     let new = me.with_extension("new");
     std::fs::copy(file, &new).inspect_err(|_| drop(std::fs::remove_file(&new)))?;
     std::fs::set_permissions(&new, std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
     std::fs::rename(&new, &me)?;
-    Command::new(&me).arg("--updated").spawn()?;
+    Ok(me)
+}
+/// 打开换好的新版；调用者随后退出。
+pub fn relaunch(me: &Path) -> Result<(), E> {
+    Command::new(me).arg("--updated").spawn()?;
     Ok(())
 }
 

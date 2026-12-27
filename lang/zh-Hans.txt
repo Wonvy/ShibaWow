@@ -27,6 +27,7 @@ quit_busy=还有任务没完成
 quit_after=完成后退出
 quit_now=立即退出
 self_update=更新小柴窝到 {}
+self_ready=小柴窝已更新到 {}，重新打开
 err_disk=磁盘空间不足
 err_access=没有写入权限
 err_other=另一个安装程序正在运行

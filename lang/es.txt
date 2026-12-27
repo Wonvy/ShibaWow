@@ -27,6 +27,7 @@ quit_busy=Hay tareas en curso
 quit_after=Salir al terminar
 quit_now=Salir ya
 self_update=Actualizar ShibaWow a {}
+self_ready=Reabrir para usar {}
 err_disk=No hay espacio en disco
 err_access=Sin permiso de escritura
 err_other=Otro instalador está en marcha

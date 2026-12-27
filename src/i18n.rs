@@ -62,7 +62,7 @@ mod tests {
         for i in 1..LANGS.len() {
             assert_eq!(keys(0), keys(i), "{}", LANGS[i].0);
             assert!(find(i, "err_close").unwrap().contains("{}") && find(i, "err_run").unwrap().contains("{}"));
-            assert!(find(i, "self_update").unwrap().contains("{}"));
+            assert!(find(i, "self_update").unwrap().contains("{}") && find(i, "self_ready").unwrap().contains("{}"));
         }
         for d in crate::catalog::defs() {
             assert!(find(0, d.name).is_some(), "{}", d.name);
